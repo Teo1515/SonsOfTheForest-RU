@@ -615,7 +615,13 @@ public static class Installer
                         throw new InvalidOperationException("Запрещённый файл в пакете локализации (установка прервана): " + rel);
 
                     var dst = Path.Combine(mods, rel);
-                    if (File.Exists(dst) && !allOwnPaths.Contains(rel))
+                    var normRel = rel.Replace('\\', '/');
+                    bool isOwnModFile = allOwnPaths.Contains(rel) ||
+                        normRel.Equals("SonsOfTheForestRU.dll", StringComparison.OrdinalIgnoreCase) ||
+                        normRel.StartsWith("SonsOfTheForestRU/", StringComparison.OrdinalIgnoreCase) ||
+                        normRel.Equals("SonsOfTheForestRU.TexturesPoC.dll", StringComparison.OrdinalIgnoreCase) ||
+                        normRel.StartsWith("SonsOfTheForestRU.TexturesPoC/", StringComparison.OrdinalIgnoreCase);
+                    if (File.Exists(dst) && !isOwnModFile)
                         throw new InvalidOperationException("Файл не принадлежит этому моду, перезапись запрещена: " + dst);
 
                     var actualSha = Sha(src);
