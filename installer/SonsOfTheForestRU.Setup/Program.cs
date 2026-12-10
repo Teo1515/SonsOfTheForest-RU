@@ -23,7 +23,7 @@ internal static class Program
         }
 
         var game = Arg("--game");
-        var package = Arg("--package") ?? Path.Combine(AppContext.BaseDirectory, "package");
+        var package = Installer.ResolveEffectivePackageDir(Arg("--package") ?? Path.Combine(AppContext.BaseDirectory, "package"));
         var rlZip = Arg("--redloader-zip");
         var rlSha = Arg("--redloader-sha256");
         var compArg = Arg("--components");

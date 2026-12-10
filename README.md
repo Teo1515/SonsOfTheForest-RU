@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <img alt="версия" src="https://img.shields.io/badge/версия-0.6.0--beta.1-d4241e?style=flat-square">
+  <img alt="версия" src="https://img.shields.io/badge/версия-0.6.0--beta.2-d4241e?style=flat-square">
   <img alt="платформа" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-2b4c3f?style=flat-square">
   <img alt="загрузчик" src="https://img.shields.io/badge/RedLoader-0.8.6-555555?style=flat-square">
   <img alt="лицензия кода" src="https://img.shields.io/badge/код-MIT-568e4a?style=flat-square">
@@ -20,9 +20,9 @@
 </p>
 
 <p align="center">
-  <a href="../../releases/download/v0.6.0-beta.1/SonsOfTheForestRU_Setup.exe"><img src="docs/assets/download_ru.svg" width="420" alt="СКАЧАТЬ установщик v0.6.0-beta.1"></a>
+  <a href="../../releases/download/v0.6.0-beta.2/SonsOfTheForestRU_Setup.exe"><img src="docs/assets/download_ru.svg" width="420" alt="СКАЧАТЬ установщик v0.6.0-beta.2"></a>
   &nbsp;
-  <a href="../../releases/tag/v0.6.0-beta.1"><img src="docs/assets/release_ru.svg" width="420" alt="Все файлы релиза"></a>
+  <a href="../../releases/tag/v0.6.0-beta.2"><img src="docs/assets/release_ru.svg" width="420" alt="Все файлы релиза"></a>
 </p>
 
 <h4 align="center">

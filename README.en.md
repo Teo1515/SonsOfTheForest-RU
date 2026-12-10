@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-0.6.0--beta.1-d4241e?style=flat-square">
+  <img alt="version" src="https://img.shields.io/badge/version-0.6.0--beta.2-d4241e?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-2b4c3f?style=flat-square">
   <img alt="loader" src="https://img.shields.io/badge/RedLoader-0.8.6-555555?style=flat-square">
   <img alt="code license" src="https://img.shields.io/badge/code-MIT-568e4a?style=flat-square">
@@ -20,9 +20,9 @@
 </p>
 
 <p align="center">
-  <a href="../../releases/download/v0.6.0-beta.1/SonsOfTheForestRU_Setup.exe"><img src="docs/assets/download_en.svg" width="420" alt="DOWNLOAD the setup program v0.6.0-beta.1"></a>
+  <a href="../../releases/download/v0.6.0-beta.2/SonsOfTheForestRU_Setup.exe"><img src="docs/assets/download_en.svg" width="420" alt="DOWNLOAD the setup program v0.6.0-beta.2"></a>
   &nbsp;
-  <a href="../../releases/tag/v0.6.0-beta.1"><img src="docs/assets/release_en.svg" width="420" alt="All files of the release"></a>
+  <a href="../../releases/tag/v0.6.0-beta.2"><img src="docs/assets/release_en.svg" width="420" alt="All files of the release"></a>
 </p>
 
 <h4 align="center">

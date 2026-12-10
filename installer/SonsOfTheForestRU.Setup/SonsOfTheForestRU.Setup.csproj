@@ -12,7 +12,7 @@
     <Version>0.6.0</Version>
     <AssemblyVersion>0.6.0.0</AssemblyVersion>
     <FileVersion>0.6.0.0</FileVersion>
-    <InformationalVersion>0.6.0-beta.1</InformationalVersion>
+    <InformationalVersion>0.6.0-beta.2</InformationalVersion>
     <AssemblyTitle>Sons of the Forest — Русская локализация (Установщик)</AssemblyTitle>
     <Product>Sons of the Forest — Русская локализация</Product>
     <Description>Автономный установщик русской озвучки, текстур (Alpha-Overlay DX10 DDS) и видеороликов для Sons of the Forest (RedLoader)</Description>
@@ -32,5 +32,6 @@
   <ItemGroup>
     <EmbeddedResource Include="Assets\app.ico" LogicalName="SonsOfTheForestRU.Setup.app.ico" />
     <EmbeddedResource Include="Assets\classdata.tpk" LogicalName="SonsOfTheForestRU.Setup.classdata.tpk" />
+    <EmbeddedResource Condition="'$(AllInOnePackageZip)' != '' and Exists('$(AllInOnePackageZip)')" Include="$(AllInOnePackageZip)" LogicalName="SonsOfTheForestRU.Setup.AllInOne.zip" />
   </ItemGroup>
 </Project>

@@ -105,7 +105,7 @@ public class MainWindow : Window
 
     public MainWindow(string gameDir = null, string packageDir = null, string backgroundPath = null, string initialScreen = null, string redLoaderZipOverride = null)
     {
-        _packageDir = packageDir ?? Path.Combine(AppContext.BaseDirectory, "package");
+        _packageDir = Installer.ResolveEffectivePackageDir(packageDir ?? Path.Combine(AppContext.BaseDirectory, "package"));
         _initialScreen = initialScreen;
         _redLoaderZipOverride = redLoaderZipOverride;
 
@@ -1171,7 +1171,13 @@ public class MainWindow : Window
             };
 
             var rowGrid = new Grid();
-            var leftStack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var leftGrid = new Grid { VerticalAlignment = VerticalAlignment.Center };
+            leftGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            leftGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            leftGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
             var chkIcon = Icons.Stroke(Icons.Check, 10.5, Colors.White, 2.4);
             chkIcon.Visibility = isChecked ? Visibility.Visible : Visibility.Collapsed;
@@ -1187,8 +1193,11 @@ public class MainWindow : Window
                 VerticalAlignment = VerticalAlignment.Center,
                 Child = chkIcon
             };
-            leftStack.Children.Add(chkBox);
-            leftStack.Children.Add(Icons.Stroke(iconData, 13.5, isChecked ? Theme.MossBright : Theme.Ash, 1.8));
+            Grid.SetColumn(chkBox, 0);
+            leftGrid.Children.Add(chkBox);
+            var rowIcon = Icons.Stroke(iconData, 13.5, isChecked ? Theme.MossBright : Theme.Ash, 1.8);
+            Grid.SetColumn(rowIcon, 1);
+            leftGrid.Children.Add(rowIcon);
 
             var textStack = new StackPanel { Margin = new Thickness(7, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             textStack.Children.Add(new TextBlock
@@ -1197,22 +1206,27 @@ public class MainWindow : Window
                 FontFamily = Theme.BodyFont,
                 FontSize = 11.6,
                 FontWeight = FontWeights.SemiBold,
-                Foreground = Theme.Brush(inPkg ? Theme.Bone : Theme.Fog)
+                Foreground = Theme.Brush(inPkg ? Theme.Bone : Theme.Fog),
+                TextTrimming = TextTrimming.CharacterEllipsis
             });
             textStack.Children.Add(new TextBlock
             {
                 Text = sub,
                 FontFamily = Theme.MonoFont,
                 FontSize = 9.5,
-                Foreground = Theme.Brush(Theme.Ash)
+                Foreground = Theme.Brush(Theme.Ash),
+                TextTrimming = TextTrimming.CharacterEllipsis
             });
-            leftStack.Children.Add(textStack);
-            rowGrid.Children.Add(leftStack);
+            Grid.SetColumn(textStack, 2);
+            leftGrid.Children.Add(textStack);
+            Grid.SetColumn(leftGrid, 0);
+            rowGrid.Children.Add(leftGrid);
 
             var badge = new Border
             {
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(8, 0, 0, 0),
                 CornerRadius = new CornerRadius(5),
                 Background = Theme.Brush(Color.FromArgb(120, 12, 20, 16)),
                 BorderBrush = Theme.Brush(Color.FromArgb(100, badgeColor.R, badgeColor.G, badgeColor.B)),
@@ -1226,6 +1240,7 @@ public class MainWindow : Window
                     Foreground = Theme.Brush(badgeColor)
                 }
             };
+            Grid.SetColumn(badge, 1);
             rowGrid.Children.Add(badge);
             rowBorder.Child = rowGrid;
 

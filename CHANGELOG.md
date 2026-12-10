@@ -2,6 +2,15 @@
 
 Автор / author: **TEO**. Обозначения / legend: 🟢 Добавлено / Added · 🟡 Исправлено, изменено / Fixed, changed · 🔴 Удалено / Removed
 
+## v0.6.0-beta.2 — единый All-in-One EXE (озвучка + 193 текстуры + 7 видео) / All-in-One single EXE (2026-12-10)
+**Русский**
+🟢 **Единый автономный установщик `SonsOfTheForestRU_Setup.exe` (`~126 МБ`):** все три компонента (русская озвучка `v0.5.1` — 55 сцен, `TextureOverlays v0.4.4` — 193 текстуры, `VideoRecipes v0.4.3` — 7 видеороликов) теперь вшиты внутрь одного `.exe` и работают на любом ПК без папки `package/`.
+🟡 Исправлено наложение длинных заголовков компонентов на правые бейджи статуса в главном окне установщика.
+
+**English**
+🟢 **All-in-One standalone `SonsOfTheForestRU_Setup.exe` (`~126 MB`):** all three components (Russian voiceover `v0.5.1` — 55 scenes, `TextureOverlays v0.4.4` — 193 textures, `VideoRecipes v0.4.3` — 7 videos) are now embedded inside a single `.exe` and work on any PC without a `package/` folder.
+🟡 Fixed long component titles overlapping the right-side status badges in the main installer window.
+
 ## v0.6.0-beta.1 — онлайн-установщик одним EXE / single-EXE online installer (2026-12-09)
 **Русский**
 🟢 Полностью автономный онлайн-установщик: работает без локальной папки `package/`, автоматически загружает манифест `components-manifest.json`, зависимости (`visual_core`) и доступные компоненты с проверкой SHA-256.

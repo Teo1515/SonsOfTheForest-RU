@@ -27,6 +27,47 @@ public static class Installer
     public const string CompVideos = "videos";
     public const string CompVisualCore = "visual_core";
 
+    public static string ResolveEffectivePackageDir(string preferredPackageDir)
+    {
+        if (!string.IsNullOrWhiteSpace(preferredPackageDir) && HasValidPackage(preferredPackageDir))
+            return preferredPackageDir;
+
+        var asm = typeof(Installer).Assembly;
+        using var stream = asm.GetManifestResourceStream("SonsOfTheForestRU.Setup.AllInOne.zip");
+        if (stream == null)
+            return preferredPackageDir;
+
+        string targetDir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "SonsOfTheForestRU",
+            "embedded_pkg_v0.6.0-beta.2");
+        string marker = Path.Combine(targetDir, ".extracted_ok");
+        string markerVal = $"len={stream.Length}";
+        if (HasValidPackage(targetDir) && File.Exists(marker) && File.ReadAllText(marker).Trim() == markerVal)
+            return targetDir;
+
+        if (Directory.Exists(targetDir))
+            Directory.Delete(targetDir, true);
+        Directory.CreateDirectory(targetDir);
+
+        string fullTargetRoot = Path.GetFullPath(targetDir) + Path.DirectorySeparatorChar;
+        using (var za = new ZipArchive(stream, ZipArchiveMode.Read))
+        {
+            foreach (var entry in za.Entries)
+            {
+                if (string.IsNullOrEmpty(entry.Name)) continue;
+                string rel = entry.FullName.Replace('/', Path.DirectorySeparatorChar);
+                string dst = Path.GetFullPath(Path.Combine(targetDir, rel));
+                if (!dst.StartsWith(fullTargetRoot, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Unsafe embedded archive path: " + entry.FullName);
+                Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
+                entry.ExtractToFile(dst, overwrite: true);
+            }
+        }
+        File.WriteAllText(marker, markerVal);
+        return targetDir;
+    }
+
     public static readonly string[] AllUserComponents = { CompVoice, CompTextures, CompVideos };
 
     public record FileRecord(string path, long size, string sha256);
