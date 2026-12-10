@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    SonsOfTheForestRU - Russian voice-over mod for RedLoader 0.8.6.
+    Builds against the locally installed RedLoader 0.8.6 / interop assemblies (read-only references, Private=false,
+    nothing is copied to or from the game folder). No NuGet packages are used.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>SonsOfTheForestRU</AssemblyName>
+    <RootNamespace>SonsOfTheForestRU</RootNamespace>
+    <Version>0.4.0</Version>
+    <!-- Path to the game: dotnet build -p:GameDir="...\Sons Of The Forest"  (or the SOTF_GAMEDIR environment variable) -->
+    <GameDir Condition="'$(GameDir)' == ''">$(SOTF_GAMEDIR)</GameDir>
+    <RL>$(GameDir)\_Redloader</RL>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="RedLoader"><HintPath>$(RL)\net6\RedLoader.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="SonsSdk"><HintPath>$(RL)\net6\SonsSdk.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(RL)\net6\0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Il2CppInterop.Runtime"><HintPath>$(RL)\net6\Il2CppInterop.Runtime.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Il2CppInterop.Common"><HintPath>$(RL)\net6\Il2CppInterop.Common.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Il2Cppmscorlib"><HintPath>$(RL)\Game\Il2Cppmscorlib.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="FMOD.Unity"><HintPath>$(RL)\Game\FMOD.Unity.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine"><HintPath>$(RL)\Game\UnityEngine.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(RL)\Game\UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="manifest.json"><CopyToOutputDirectory>Always</CopyToOutputDirectory></None>
+    <None Remove="ReadyToInstall\**" />
+    <Compile Remove="ReadyToInstall\**" />
+  </ItemGroup>
+</Project>

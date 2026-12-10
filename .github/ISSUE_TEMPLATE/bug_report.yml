@@ -1,0 +1,59 @@
+name: "🐛 Сообщить об ошибке / Bug Report"
+description: "Сообщите об ошибке в установщике, озвучке, текстурах или видеороликах"
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Спасибо, что помогаете улучшить **SonsOfTheForest-RU**! Пожалуйста, заполните поля ниже максимально точно.
+  - type: dropdown
+    id: component
+    attributes:
+      label: "Компонент / Component"
+      options:
+        - "Установщик (SonsOfTheForestRU_Setup.exe)"
+        - "Русская озвучка (SonsOfTheForestRU)"
+        - "Игровые надписи и текстуры (189 DDS)"
+        - "Видеоролики (7 .webm)"
+        - "Настройки языка в игре / RedLoader"
+        - "Другое"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: "Версия локализации и RedLoader"
+      placeholder: "Например: Setup v0.5.1, Visual v0.4.1, RedLoader 0.8.6"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: "Описание проблемы"
+      placeholder: "Что произошло и что вы ожидали увидеть/услышать?"
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: "Шаги для воспроизведения"
+      placeholder: |
+        1. Запустите игру / установщик...
+        2. Перейдите в локацию / бункер...
+        3. Наблюдается ошибка...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: "Логи RedLoader (_Redloader/Latest.log) или скриншоты"
+      description: "Прикрепите фрагмент лога или перетащите скриншот сюда"
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: "Проверка окружения"
+      options:
+        - label: "Используется лицензионная Steam-версия Sons of the Forest"
+        - label: "Проблема воспроизводится после проверки целостности SHA-256"

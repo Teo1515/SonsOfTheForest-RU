@@ -1,0 +1,12 @@
+{
+  "$schema": "https://raw.githubusercontent.com/ToniMacaroni/RedLoader/main/MetadataSchema.json",
+  "id": "SonsOfTheForestRU",
+  "name": "Sons of the Forest - русская озвучка",
+  "author": "SonsOfTheForest-RU",
+  "version": "0.4.0",
+  "description": "Русская озвучка: заменяет голосовые события FMOD русскими репликами на стороне клиента. Файлы игры не изменяются.",
+  "gameVersion": "1.0.0",
+  "loaderVersion": "0.8.6",
+  "platform": "Client",
+  "type": "Mod"
+}

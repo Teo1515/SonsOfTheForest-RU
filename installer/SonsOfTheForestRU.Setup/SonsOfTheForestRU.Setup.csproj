@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- SonsOfTheForestRU_Setup.exe: Standalone WPF installer with native Unity asset extraction, Alpha-Overlay DDS builder, and video recipe builder. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>SonsOfTheForestRU_Setup</AssemblyName>
+    <RootNamespace>SonsOfTheForestRU.Setup</RootNamespace>
+    <Version>0.5.5</Version>
+    <AssemblyVersion>0.5.5.0</AssemblyVersion>
+    <FileVersion>0.5.5.0</FileVersion>
+    <InformationalVersion>0.5.5</InformationalVersion>
+    <AssemblyTitle>Sons of the Forest — Русская локализация (Установщик)</AssemblyTitle>
+    <Product>Sons of the Forest — Русская локализация</Product>
+    <Description>Автономный установщик русской озвучки, текстур (Alpha-Overlay DX10 DDS) и видеороликов для Sons of the Forest (RedLoader)</Description>
+    <Authors>TEO</Authors>
+    <Company>TEO</Company>
+    <Copyright>Copyright © 2026 TEO</Copyright>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <IncludeNativeLibrariesForSelfExtract Condition="'$(SelfContained)' == 'true'">true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile Condition="'$(SelfContained)' == 'true'">true</EnableCompressionInSingleFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="AssetsTools.NET" Version="3.0.6" />
+    <PackageReference Include="AssetsTools.NET.Texture" Version="3.0.6" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="6.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\app.ico" LogicalName="SonsOfTheForestRU.Setup.app.ico" />
+    <EmbeddedResource Include="Assets\classdata.tpk" LogicalName="SonsOfTheForestRU.Setup.classdata.tpk" />
+  </ItemGroup>
+</Project>

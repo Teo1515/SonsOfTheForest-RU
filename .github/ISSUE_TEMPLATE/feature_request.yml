@@ -1,0 +1,29 @@
+name: "💡 Предложение или правка перевода / Feature & Translation"
+description: "Предложите улучшение установщика, новый перевод или исправление опечатки"
+title: "[Suggestion]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: "Область улучшения / Area"
+      options:
+        - "Перевод текстур / документов / опечатка"
+        - "Перевод видеороликов / титров"
+        - "Русская озвучка / интонация / терминология"
+        - "Установщик (SonsOfTheForestRU_Setup.exe)"
+        - "Документация"
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: "Суть предложения"
+      placeholder: "Опишите, какой объект/реплику/функцию можно улучшить и как именно."
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: "Дополнительный контекст или скриншот"
+      placeholder: "Укажите локацию в игре, название предмета или прикрепите скриншот."

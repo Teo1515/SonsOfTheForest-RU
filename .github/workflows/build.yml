@@ -1,0 +1,125 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Unit tests (installer scripts, secret & asset guard, voice pack schema)
+        run: python -m unittest discover -s tests -v
+
+  installer:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '6.0.x'
+      - name: Build standalone SonsOfTheForestRU_Setup.exe (WPF, self-contained single-file, TEO icon & metadata)
+        run: >
+          dotnet publish installer/SonsOfTheForestRU.Setup/SonsOfTheForestRU.Setup.csproj
+          -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true
+          -p:DebugType=None -p:DebugSymbols=false
+          -o dist
+      - name: Generate SHA256SUMS.txt
+        shell: pwsh
+        run: |
+          $h = (Get-FileHash "dist/SonsOfTheForestRU_Setup.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$h  SonsOfTheForestRU_Setup.exe" | Set-Content -NoNewline "dist/SHA256SUMS.txt"
+      - name: Smoke test modular SonsOfTheForestRU_Setup.exe (RedLoader, 3 components, independent updates, rollback, isolated .NET)
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $tmp = Join-Path $env:RUNNER_TEMP "sotf_setup_smoke"
+          $game = Join-Path $tmp "Sons Of The Forest"
+          $pkg = Join-Path $tmp "package"
+          $rlStage = Join-Path $tmp "rl_stage"
+          $rlZip = Join-Path $tmp "redloader_test.zip"
+          $empty = Join-Path $tmp "no_dotnet"
+          New-Item -ItemType Directory -Force -Path `
+            "$game\Mods",
+            "$pkg\voice\Mods\SonsOfTheForestRU\audio",
+            "$pkg\visual_core\Mods\SonsOfTheForestRU.TexturesPoC",
+            "$pkg\textures\Mods\SonsOfTheForestRU.TexturesPoC\textures",
+            "$pkg\videos\Mods\SonsOfTheForestRU.TexturesPoC\videos",
+            "$rlStage\_Redloader\net6", $empty | Out-Null
+
+          [IO.File]::WriteAllBytes("$game\SonsOfTheForest.exe", [byte[]](1,2,3,4))
+          [IO.File]::WriteAllText("$game\Mods\OtherMod.dll", "foreign")
+          [IO.File]::WriteAllText("$pkg\voice\Mods\SonsOfTheForestRU.dll", "voice-dll-v1")
+          [IO.File]::WriteAllText("$pkg\voice\Mods\SonsOfTheForestRU\audio\sample.wav", "wav")
+          [IO.File]::WriteAllText("$pkg\visual_core\Mods\SonsOfTheForestRU.TexturesPoC.dll", "visual-dll")
+          [IO.File]::WriteAllText("$pkg\visual_core\Mods\SonsOfTheForestRU.TexturesPoC\manifest.json", '{"version":"0.4.1"}')
+          [IO.File]::WriteAllText("$pkg\textures\Mods\SonsOfTheForestRU.TexturesPoC\textures.json", '{}')
+          [IO.File]::WriteAllText("$pkg\textures\Mods\SonsOfTheForestRU.TexturesPoC\textures\KeyCardBBaseColor.dds", "dds")
+          [IO.File]::WriteAllText("$pkg\videos\Mods\SonsOfTheForestRU.TexturesPoC\videos\Holosprings.webm", "webm")
+          [IO.File]::WriteAllText("$pkg\package.json", '{"schema":2,"version":"0.5.1","redloader":"0.8.6","components":{"voice":{"version":"0.5.1","root":"voice","required_entry":"Mods/SonsOfTheForestRU.dll"},"textures":{"version":"0.4.1","root":"textures","core_root":"visual_core","required_entry":"Mods/SonsOfTheForestRU.TexturesPoC/textures.json"},"videos":{"version":"0.4.1","root":"videos","core_root":"visual_core","required_entry":"Mods/SonsOfTheForestRU.TexturesPoC/videos/Holosprings.webm"}}}')
+
+          [IO.File]::WriteAllText("$rlStage\_Redloader\info.json", '{"version":"0.8.6"}')
+          [IO.File]::WriteAllText("$rlStage\_Redloader\net6\RedLoader.dll", "rl-dll")
+          [IO.File]::WriteAllText("$rlStage\version.dll", "ver-dll")
+          [IO.File]::WriteAllText("$rlStage\doorstop_config.ini", "enabled=true")
+          [IO.Compression.ZipFile]::CreateFromDirectory($rlStage, $rlZip)
+          $rlSha = (Get-FileHash $rlZip -Algorithm SHA256).Hash.ToLowerInvariant()
+
+          $env:DOTNET_ROOT = $empty
+          $env:DOTNET_MULTILEVEL_LOOKUP = "0"
+          $exe = (Resolve-Path "dist/SonsOfTheForestRU_Setup.exe").Path
+          function RunExe([string[]]$a) {
+            $p = Start-Process -FilePath $exe -ArgumentList ($a | ForEach-Object { '"' + $_ + '"' }) -Wait -PassThru
+            return $p.ExitCode
+          }
+
+          # 1. Refuses install without RedLoader consent
+          if ((RunExe @('--install', '--game', $game, '--package', $pkg)) -eq 0) { throw "Expected failure without RedLoader" }
+          # 2. Rejects bad RedLoader SHA-256 and rolls back cleanly
+          if ((RunExe @('--install-redloader', '--game', $game, '--redloader-zip', $rlZip, '--redloader-sha256', ('0' * 64))) -eq 0) { throw "Expected SHA-256 failure" }
+          if (Test-Path "$game\_Redloader") { throw "Dirty folder after failed RedLoader SHA-256" }
+          # 3. Installs RedLoader + selective textures-only component
+          if ((RunExe @('--install-redloader', '--install', '--components', 'textures', '--game', $game, '--package', $pkg, '--redloader-zip', $rlZip, '--redloader-sha256', $rlSha)) -ne 0) { throw "Selective install failed" }
+          if (Test-Path "$game\Mods\SonsOfTheForestRU.dll") { throw "Voice should not be installed" }
+          # 4. Adds voice + videos and verifies full SHA-256
+          if ((RunExe @('--install', '--components', 'voice,videos', '--game', $game, '--package', $pkg)) -ne 0) { throw "Adding voice+videos failed" }
+          if ((RunExe @('--verify', '--game', $game)) -ne 0) { throw "SHA-256 verify failed" }
+          # 5. Independent voice-only update leaves textures & videos intact
+          $upd = Join-Path $tmp "voice_upd"
+          New-Item -ItemType Directory -Force -Path "$upd\voice\Mods\SonsOfTheForestRU" | Out-Null
+          [IO.File]::WriteAllText("$upd\voice\Mods\SonsOfTheForestRU.dll", "voice-dll-v2")
+          [IO.File]::WriteAllText("$upd\package.json", '{"schema":2,"version":"0.5.2","redloader":"0.8.6","components":{"voice":{"version":"0.5.2","root":"voice","required_entry":"Mods/SonsOfTheForestRU.dll"}}}')
+          if ((RunExe @('--install', '--components', 'voice', '--game', $game, '--package', $upd)) -ne 0) { throw "Voice-only update failed" }
+          if ((Get-Content "$game\Mods\SonsOfTheForestRU.dll" -Raw) -ne "voice-dll-v2") { throw "Voice DLL not updated" }
+          if (-not (Test-Path "$game\Mods\SonsOfTheForestRU.TexturesPoC\textures\KeyCardBBaseColor.dds")) { throw "Textures lost during voice update" }
+          # 6. Full uninstall removes all localization components while keeping RedLoader and foreign mods
+          if ((RunExe @('--uninstall', '--game', $game, '--remove-config')) -ne 0) { throw "Uninstall failed" }
+          if (Test-Path "$game\Mods\SonsOfTheForestRU.dll") { throw "Voice DLL remained" }
+          if (Test-Path "$game\Mods\SonsOfTheForestRU.TexturesPoC.dll") { throw "Visual DLL remained" }
+          if (-not (Test-Path "$game\_Redloader\net6\RedLoader.dll")) { throw "RedLoader must NOT be removed" }
+          if ((Get-Content "$game\Mods\OtherMod.dll" -Raw) -ne "foreign") { throw "Foreign mod altered" }
+          # 7. Security: reject domain-suffix bypass URLs (evilgithub.com)
+          if ((RunExe @('--download-file', '--url', 'https://evilgithub.com/test.zip', '--out', "$tmp\bad.zip")) -eq 0) { throw "Expected domain-suffix bypass rejection" }
+          # 8. Permanent HDRP A=0 RGB preservation regression self-test
+          if ((RunExe @('--self-test-hdrp')) -ne 0) { throw "HDRP A=0 RGB preservation self-test failed" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SonsOfTheForestRU_Setup
+          path: |
+            dist/SonsOfTheForestRU_Setup.exe
+            dist/SHA256SUMS.txt
+

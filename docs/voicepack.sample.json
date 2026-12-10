@@ -1,0 +1,8 @@
+{
+ "version": "0.3.0",
+ "maxDistance": 40.0,
+ "entries": [
+  {"id": "Timmy_door_question", "event": "event:/SotF Events/VO/Timmy/Timmy_door_question", "files": ["audio/sotf_vo_timmy_door_gottaBeAWay.wav"], "gain": 1.0, "enabled": true},
+  {"id": "Timmy_GTC_06_WeHaveToGo", "event": "event:/SotF Events/VO/Timmy/GetToChopper/Timmy_GTC_06_WeHaveToGo", "files": ["audio/sotf_vo_timmy_GetToChopper_06_WeHaveToGo.wav", "audio/sotf_vo_timmy_GetToChopper_07_WeHaveToGoRightNow.wav"], "gain": 1.0, "enabled": true}
+ ]
+}
