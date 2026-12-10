@@ -2,6 +2,19 @@
 
 Автор / author: **TEO**. Обозначения / legend: 🟢 Добавлено / Added · 🟡 Исправлено, изменено / Fixed, changed · 🔴 Удалено / Removed
 
+## v0.6.0-beta.1 — онлайн-установщик одним EXE / single-EXE online installer (2026-12-09)
+**Русский**
+🟢 Полностью автономный онлайн-установщик: работает без локальной папки `package/`, автоматически загружает манифест `components-manifest.json`, зависимости (`visual_core`) и доступные компоненты с проверкой SHA-256.
+🟢 Независимая установка, обновление и удаление модулей: озвучка (`voice` необязательна), текстуры (`textures`) и видео (`videos`), с локальной генерацией DDS/WebM из ресурсов установленной игры.
+🟢 Подготовлен обновлённый пакет `TextureOverlays v0.4.4` (193 текстуры: +4 новых документа/знака, исправлены вырезы фото и заголовки писем, проверены мипмапы) и `VideoRecipes v0.4.3` (хранятся локально до подтверждения прав).
+🟡 Исправлена поддержка онлайн-режима в GUI, CLI (`--install`, `--manifest-url`, `--allow-localhost`), а также корректная обработка отсутствия интернета и повреждённых загрузок.
+
+**English**
+🟢 Fully standalone online installer: runs without a local `package/` directory, automatically fetches `components-manifest.json`, dependencies (`visual_core`), and available components with SHA-256 verification.
+🟢 Independent install, update, and uninstall for modules: `voice` (optional), `textures`, and `videos`, with local DDS/WebM generation from installed game assets.
+🟢 Prepared updated `TextureOverlays v0.4.4` (193 textures: +4 new documents/signs, fixed photo cutouts and email headers, verified mipmaps) and `VideoRecipes v0.4.3` (kept local pending distribution clearance).
+🟡 Fixed online mode support in GUI and CLI (`--install`, `--manifest-url`, `--allow-localhost`), plus graceful handling of offline errors and corrupted downloads.
+
 ## v0.5.5 — первая публичная бета / first public beta (2026-12-09)
 **Русский**
 🟢 Публичный репозиторий: исходный код установщика и модов, лицензия MIT, DISCLAIMER, политика безопасности, формы Issues.

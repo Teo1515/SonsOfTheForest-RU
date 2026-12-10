@@ -69,10 +69,25 @@ internal static class Program
                 if (cliInstall)
                 {
                     var selected = ParseComponents(compArg);
-                    if (selected != null)
-                        Installer.InstallComponents(game, package, selected, Console.WriteLine);
+                    var manifestUrl = Arg("--manifest-url");
+                    bool allowLocal = args.Contains("--allow-localhost");
+                    if (Installer.HasValidPackage(package))
+                    {
+                        if (selected != null)
+                            Installer.InstallComponents(game, package, selected, Console.WriteLine);
+                        else
+                            Installer.Install(game, package, Console.WriteLine);
+                    }
                     else
-                        Installer.Install(game, package, Console.WriteLine);
+                    {
+                        var upd = UpdateChecker.CheckAsync(game, CancellationToken.None, true, manifestUrl, allowLocal).GetAwaiter().GetResult();
+                        var onlinePkg = upd.OnlinePackage ?? throw new InvalidOperationException(upd.Message);
+                        var toInstall = selected ?? onlinePkg.Components.Values
+                            .Where(c => !string.IsNullOrWhiteSpace(c.DownloadUrl))
+                            .Select(c => c.Id)
+                            .ToList();
+                        Installer.InstallComponents(game, null, toInstall, Console.WriteLine, null, CancellationToken.None, onlinePkg, allowLocal);
+                    }
                 }
                 else if (cliUninstall)
                 {
@@ -90,10 +105,12 @@ internal static class Program
                 }
                 else if (cliCheckUpdates)
                 {
-                    var upd = UpdateChecker.CheckAsync(game).GetAwaiter().GetResult();
+                    var manifestUrl = Arg("--manifest-url");
+                    bool allowLocal = args.Contains("--allow-localhost");
+                    var upd = UpdateChecker.CheckAsync(game, CancellationToken.None, true, manifestUrl, allowLocal).GetAwaiter().GetResult();
                     Console.WriteLine($"[{upd.Status}] {upd.Message}");
                     foreach (var c in upd.Components)
-                        Console.WriteLine($"  - {c.ComponentId}: installed={c.InstalledVersion ?? "none"}, remote={c.RemoteVersion}, update={c.UpdateAvailable}");
+                        Console.WriteLine($"  - {c.ComponentId}: installed={c.InstalledVersion ?? "none"}, remote={c.RemoteVersion}, update={c.UpdateAvailable}, hasUrl={c.HasDownloadableAsset}");
                 }
                 else if (cliDownloadTest)
                 {

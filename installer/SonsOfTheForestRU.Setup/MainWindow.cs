@@ -50,6 +50,7 @@ public class MainWindow : Window
     private string _gameDir;
     private bool _autoDetected;
     private bool _busy;
+    private Installer.PackageInfo _onlinePkg;
     private string _lastFeedback = "";
     private bool _lastFeedbackError;
     private int _lastInstalledFiles;
@@ -1084,11 +1085,22 @@ public class MainWindow : Window
         return $"{bytes} Б";
     }
 
+    private Installer.PackageInfo GetActivePackageInfo(out bool isLocal)
+    {
+        if (Installer.HasValidPackage(_packageDir))
+        {
+            isLocal = true;
+            return Installer.ReadPackageInfo(_packageDir);
+        }
+        isLocal = false;
+        return _onlinePkg;
+    }
+
     private void RefreshMainState()
     {
         bool hasGame = Installer.HasGameExe(_gameDir);
-        var pkg = Installer.ReadPackageInfo(_packageDir);
-        bool hasPkg = pkg != null && Installer.HasValidPackage(_packageDir);
+        var pkg = GetActivePackageInfo(out bool isLocalPkg);
+        bool hasPkg = pkg != null && pkg.Components.Values.Any(c => c.IsAvailableLocally || !string.IsNullOrWhiteSpace(c.DownloadUrl));
         string reqRl = pkg?.RedLoaderVersion ?? RedLoaderManager.RecommendedVersion;
         var rl = RedLoaderManager.Inspect(_gameDir, reqRl);
         var installed = hasGame ? Installer.ReadAllInstalledRecords(_gameDir) : new Dictionary<string, Installer.InstallRecord>();
@@ -1232,7 +1244,7 @@ public class MainWindow : Window
         }
 
         var selected = GetSelectedAvailableComponents(pkg);
-        var problem = Installer.Check(_gameDir, hasPkg ? _packageDir : null, selected.Count > 0 ? selected : null);
+        var problem = Installer.Check(_gameDir, isLocalPkg ? _packageDir : null, selected.Count > 0 ? selected : null, isLocalPkg ? null : pkg);
         bool needsAutoRedLoader = hasGame && hasPkg && !gameRunning && rl.CanAutoInstall && selected.Count > 0;
 
         // Path card
@@ -2265,7 +2277,7 @@ public class MainWindow : Window
     {
         if (_busy) return;
 
-        var pkg = Installer.ReadPackageInfo(_packageDir);
+        var pkg = GetActivePackageInfo(out bool isLocalPkg);
         var selected = GetSelectedAvailableComponents(pkg);
         if (selected.Count == 0)
         {
@@ -2335,7 +2347,7 @@ public class MainWindow : Window
             var token = _opCts.Token;
             var summary = await Task.Run(() =>
             {
-                var s = Installer.InstallComponents(_gameDir, _packageDir, selected, m => logMsg = m, progress, token);
+                var s = Installer.InstallComponents(_gameDir, isLocalPkg ? _packageDir : null, selected, m => logMsg = m, progress, token, isLocalPkg ? null : pkg);
                 Thread.Sleep(240);
                 return s;
             }, token);
@@ -2436,6 +2448,11 @@ public class MainWindow : Window
             }
         }
 
+        if (res.OnlinePackage != null)
+        {
+            _onlinePkg = res.OnlinePackage;
+            RefreshMainState();
+        }
         _lastFeedbackError = res.Status == UpdateChecker.CheckStatus.Error;
         _lastFeedback = res.Message;
         _mainLogText.Text = res.Message;

@@ -51,6 +51,7 @@ public static class LocalAssetBuilder
         public string textureName { get; set; }
         public string unitySource { get; set; }
         public string outputFile { get; set; }
+        public string category { get; set; }
         public string ddsFormat { get; set; }
         public bool srgb { get; set; }
         public int mips { get; set; }
@@ -234,6 +235,22 @@ public static class LocalAssetBuilder
                     am.UnloadAll(false);
                 }
             }
+
+            // Always write matching textures.json so newly added overlays (e.g. 193 vs 189) are registered automatically
+            var texEntries = manifest.items.Select(it => new
+            {
+                textureName = it.textureName,
+                file = it.outputFile,
+                category = it.category ?? "",
+                label = it.textureName,
+                srgb = it.srgb,
+                ddsFormat = string.IsNullOrWhiteSpace(it.ddsFormat) ? "BC7_UNORM_SRGB" : it.ddsFormat,
+                mips = it.mips
+            }).ToList();
+            var texJsonPath = Path.Combine(outputModsRoot, "Mods", Installer.VisualModId, "textures.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(texJsonPath));
+            File.WriteAllText(texJsonPath, JsonSerializer.Serialize(new { version = manifest.version ?? "0.4.4", entries = texEntries }, new JsonSerializerOptions { WriteIndented = true }));
+            outFiles.Add("textures.json");
 
             return new BuildSummary(total, cacheHits, generated, compatWarnings, sw.Elapsed.TotalSeconds, outFiles);
         }

@@ -55,7 +55,8 @@ public static class Installer
         int FilesCount,
         long TotalBytes,
         int SchemaVersion,
-        Dictionary<string, ComponentPackageInfo> Components);
+        Dictionary<string, ComponentPackageInfo> Components,
+        ComponentPackageInfo VisualCore = null);
 
     public record InstallSummary(
         string DisplayVersion,
@@ -166,10 +167,10 @@ public static class Installer
         return info != null && info.Components.Values.Any(c => c.IsAvailableLocally || !string.IsNullOrWhiteSpace(c.DownloadUrl));
     }
 
-    public static string Check(string game, string package, IEnumerable<string> selectedComponents = null)
+    public static string Check(string game, string package, IEnumerable<string> selectedComponents = null, PackageInfo packageOverride = null)
     {
         if (!HasGameExe(game)) return "Папка игры не найдена (нет SonsOfTheForest.exe).";
-        var pkg = ReadPackageInfo(package);
+        var pkg = packageOverride ?? ReadPackageInfo(package);
         var reqRl = pkg?.RedLoaderVersion ?? RedLoaderManager.RecommendedVersion;
         var rl = RedLoaderManager.Inspect(game, reqRl);
         if (rl.Status == RedLoaderManager.Status.Missing)
@@ -177,11 +178,11 @@ public static class Installer
         if (rl.Status == RedLoaderManager.Status.Incompatible)
             return $"Установлен устаревший RedLoader v{rl.InstalledVersion} (требуется {rl.RequiredVersion}+). Обновите RedLoader вручную.";
         if (IsGameRunning()) return "Закройте игру перед установкой или удалением.";
-        if (package != null)
+        if (package != null || packageOverride != null)
         {
-            if (!File.Exists(Path.Combine(package, "package.json")))
+            if (packageOverride == null && !File.Exists(Path.Combine(package, "package.json")))
                 return "Пакет локализации неполный: нет package.json.";
-            if (pkg == null || !HasValidPackage(package))
+            if (pkg == null || !pkg.Components.Values.Any(c => c.IsAvailableLocally || !string.IsNullOrWhiteSpace(c.DownloadUrl)))
                 return "Пакет локализации не содержит ни одного доступного компонента.";
             if (selectedComponents != null)
             {
@@ -424,7 +425,9 @@ public static class Installer
         IEnumerable<string> selectedComponents,
         Action<string> log,
         IProgress<ProgressInfo> progress = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        PackageInfo packageOverride = null,
+        bool allowLocalhostForTests = false)
     {
         var requested = selectedComponents
             .Where(s => AllUserComponents.Contains(s, StringComparer.OrdinalIgnoreCase))
@@ -433,33 +436,42 @@ public static class Installer
             .ToList();
 
         progress?.Report(new ProgressInfo(0, "Проверка окружения и целостности пакета", 0, 1, "Проверка RedLoader и выбранных компонентов...", 2));
-        var err = Check(game, package, requested);
+        var err = Check(game, package, requested, packageOverride);
         if (err != null) throw new InvalidOperationException(err);
 
-        var pkg = ReadPackageInfo(package) ?? throw new InvalidOperationException("Не удалось прочитать package.json.");
+        var pkg = packageOverride ?? ReadPackageInfo(package) ?? throw new InvalidOperationException("Не удалось прочитать package.json.");
         EnsureEnoughDiskSpace(game, requested, pkg);
         var mods = Path.Combine(game, "Mods");
         Directory.CreateDirectory(mods);
 
-        // Build ordered execution plan: if textures or videos is selected, install/update visual_core first
-        var plan = new List<(string compId, string version, string modsSourceDir, string checksumFile)>();
-        bool needsVisualCore = requested.Contains(CompTextures) || requested.Contains(CompVideos);
-        if (needsVisualCore)
-        {
-            var refComp = requested.Contains(CompTextures) ? pkg.Components[CompTextures] : pkg.Components[CompVideos];
-            if (!string.IsNullOrWhiteSpace(refComp.CoreDir))
-            {
-                var coreMods = Path.Combine(refComp.CoreDir, "Mods");
-                if (!Directory.Exists(coreMods))
-                    throw new InvalidOperationException("В пакете отсутствует ядро визуальной локализации (visual_core\\Mods).");
-                plan.Add((CompVisualCore, refComp.Version, coreMods, Path.Combine(refComp.CoreDir, "checksums.sha256")));
-            }
-        }
-
-        // Download any remotely hosted component into temp staging if not available locally
+        // Download any remotely hosted component (plus shared visual_core if needed) into temp staging
         var tempDownloadDirs = new List<string>();
+        var plan = new List<(string compId, string version, string modsSourceDir, string checksumFile)>();
         try
         {
+            bool needsVisualCore = requested.Contains(CompTextures) || requested.Contains(CompVideos);
+            if (needsVisualCore)
+            {
+                var refComp = requested.Contains(CompTextures) ? pkg.Components[CompTextures] : pkg.Components[CompVideos];
+                string coreRoot = refComp.CoreDir;
+                string coreVer = pkg.VisualCore?.Version ?? refComp.Version;
+                if (string.IsNullOrWhiteSpace(coreRoot) && pkg.VisualCore != null && !string.IsNullOrWhiteSpace(pkg.VisualCore.DownloadUrl))
+                {
+                    var dlCore = DownloadAndVerifyComponentArchive(pkg.VisualCore, progress, ct, allowLocalhostForTests);
+                    tempDownloadDirs.Add(dlCore);
+                    coreRoot = Directory.Exists(Path.Combine(dlCore, CompVisualCore, "Mods"))
+                        ? Path.Combine(dlCore, CompVisualCore)
+                        : dlCore;
+                }
+                if (!string.IsNullOrWhiteSpace(coreRoot))
+                {
+                    var coreMods = Path.Combine(coreRoot, "Mods");
+                    if (!Directory.Exists(coreMods))
+                        throw new InvalidOperationException("В пакете отсутствует ядро визуальной локализации (visual_core\\Mods).");
+                    plan.Add((CompVisualCore, coreVer, coreMods, Path.Combine(coreRoot, "checksums.sha256")));
+                }
+            }
+
             foreach (var cid in requested)
             {
                 ct.ThrowIfCancellationRequested();
@@ -467,9 +479,9 @@ public static class Installer
                 string srcRoot = ci.RootDir;
                 if (!ci.IsAvailableLocally && !string.IsNullOrWhiteSpace(ci.DownloadUrl))
                 {
-                    var dlStage = DownloadAndVerifyComponentArchive(ci, progress, ct);
+                    var dlStage = DownloadAndVerifyComponentArchive(ci, progress, ct, allowLocalhostForTests);
                     tempDownloadDirs.Add(dlStage);
-                    srcRoot = dlStage;
+                    srcRoot = Directory.Exists(Path.Combine(dlStage, cid, "Mods")) ? Path.Combine(dlStage, cid) : dlStage;
                 }
                 var compMods = Path.Combine(srcRoot, "Mods");
                 if (cid == CompTextures && File.Exists(Path.Combine(srcRoot, "overlay_manifest.json")))
@@ -907,7 +919,7 @@ public static class Installer
     /// Downloads an individual component update archive from official GitHub Releases with real-time speed,
     /// cancellation, automatic retry on corrupted SHA-256, and zip-slip safe extraction.
     /// </summary>
-    private static string DownloadAndVerifyComponentArchive(ComponentPackageInfo comp, IProgress<ProgressInfo> progress, CancellationToken ct)
+    private static string DownloadAndVerifyComponentArchive(ComponentPackageInfo comp, IProgress<ProgressInfo> progress, CancellationToken ct, bool allowLocalhostForTests = false)
     {
         var workDir = Path.Combine(Path.GetTempPath(), "sotf_comp_" + comp.Id + "_" + Guid.NewGuid().ToString("N")[..8]);
         var zipPath = Path.Combine(workDir, comp.Id + ".zip");
@@ -926,7 +938,7 @@ public static class Installer
             });
 
             ComponentDownloader.DownloadFileWithRetryAsync(
-                comp.DownloadUrl, comp.ArchiveSha256, zipPath, comp.Title, dlProg, ct).GetAwaiter().GetResult();
+                comp.DownloadUrl, comp.ArchiveSha256, zipPath, comp.Title, dlProg, ct, allowLocalhostForTests).GetAwaiter().GetResult();
 
             progress?.Report(new ProgressInfo(0, $"Распаковка: {comp.Title}", 100, 100, "Проверка и распаковка архива...", 38));
             ComponentDownloader.ExtractZipSafely(zipPath, extractDir, ct);

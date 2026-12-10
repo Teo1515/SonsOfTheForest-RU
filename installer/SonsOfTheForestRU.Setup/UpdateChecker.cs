@@ -42,26 +42,43 @@ public static class UpdateChecker
         bool IsPrerelease,
         string ReleaseUrl,
         string Message,
-        List<ComponentUpdateItem> Components);
+        List<ComponentUpdateItem> Components,
+        Installer.PackageInfo OnlinePackage = null);
 
     private static string ResolveOptionalEnvToken() => GitHubAuth.ResolveTokenSilent();
 
     private static HttpClient CreateClient(string token)
     {
         var http = new HttpClient { Timeout = TimeSpan.FromSeconds(25) };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("SonsOfTheForestRU-Setup/0.5.3");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("SonsOfTheForestRU-Setup/0.6.0-beta.1");
         http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
         if (!string.IsNullOrWhiteSpace(token))
             http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return http;
     }
 
-    public static async Task<UpdateCheckResult> CheckAsync(string gameDir, CancellationToken ct = default, bool allowSilentAuth = true)
+    public static async Task<UpdateCheckResult> CheckAsync(
+        string gameDir,
+        CancellationToken ct = default,
+        bool allowSilentAuth = true,
+        string manifestUrlOverride = null,
+        bool allowLocalhostForTests = false)
     {
         HttpClient authHttp = null;
         HttpResponseMessage authResp = null;
         try
         {
+            if (!string.IsNullOrWhiteSpace(manifestUrlOverride))
+            {
+                var ovUri = new Uri(manifestUrlOverride);
+                if (!ComponentDownloader.IsAllowedDownloadUri(ovUri, allowLocalhostForTests))
+                    throw new InvalidOperationException("Недопустимый URL манифеста: " + ovUri.Host);
+                using var mHttp = new HttpClient { Timeout = TimeSpan.FromSeconds(25) };
+                string mJson = await mHttp.GetStringAsync(ovUri, ct);
+                var (mItems, mPkg) = ParseManifest(mJson, gameDir, new Dictionary<string, (string, string)>(StringComparer.OrdinalIgnoreCase), null);
+                return new UpdateCheckResult(CheckStatus.UpToDate, mPkg?.Version ?? "0.6.0-beta.1", true, ReleasesWebUrl,
+                    "Онлайн-манифест загружен.", mItems, mPkg);
+            }
             // Tier 1: Try zero-auth first (seamless for future public release!)
             using var anonHttp = CreateClient(null);
             using var anonResp = await anonHttp.GetAsync(ReleasesApiUrl, ct);
@@ -135,51 +152,34 @@ public static class UpdateChecker
             bool isPre = latest.TryGetProperty("prerelease", out var pr) && pr.GetBoolean();
             string htmlUrl = latest.TryGetProperty("html_url", out var hu) ? hu.GetString() : ReleasesWebUrl;
 
-            // Find components-manifest.json asset in release
+            // Find components-manifest.json and index all release assets by filename
             string manifestApiUrl = null;
             string manifestBrowserUrl = null;
+            var releaseAssets = new Dictionary<string, (string apiUrl, string browserUrl)>(StringComparer.OrdinalIgnoreCase);
             if (latest.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
             {
                 foreach (var a in assets.EnumerateArray())
                 {
                     var name = a.TryGetProperty("name", out var an) ? an.GetString() : "";
+                    var au = a.TryGetProperty("url", out var aup) ? aup.GetString() : null;
+                    var bu = a.TryGetProperty("browser_download_url", out var bup) ? bup.GetString() : null;
+                    if (!string.IsNullOrWhiteSpace(name))
+                        releaseAssets[name] = (au, bu);
                     if (string.Equals(name, "components-manifest.json", StringComparison.OrdinalIgnoreCase))
                     {
-                        manifestApiUrl = a.TryGetProperty("url", out var au) ? au.GetString() : null;
-                        manifestBrowserUrl = a.TryGetProperty("browser_download_url", out var bu) ? bu.GetString() : null;
-                        break;
+                        manifestApiUrl = au;
+                        manifestBrowserUrl = bu;
                     }
                 }
             }
 
             var items = new List<ComponentUpdateItem>();
+            Installer.PackageInfo onlinePkg = null;
             if (!string.IsNullOrWhiteSpace(manifestApiUrl) || !string.IsNullOrWhiteSpace(manifestBrowserUrl))
             {
                 string manifestJson = await FetchAssetTextAsync(http, manifestApiUrl, manifestBrowserUrl, token, ct);
                 if (!string.IsNullOrWhiteSpace(manifestJson))
-                {
-                    using var mdoc = JsonDocument.Parse(manifestJson);
-                    if (mdoc.RootElement.TryGetProperty("components", out var comps) && comps.ValueKind == JsonValueKind.Object)
-                    {
-                        foreach (var prop in comps.EnumerateObject())
-                        {
-                            var cid = prop.Name.ToLowerInvariant();
-                            var ce = prop.Value;
-                            string remVer = ce.TryGetProperty("version", out var rv) ? rv.GetString() : "0.0.0";
-                            string dlUrl = ce.TryGetProperty("download_url", out var du) ? du.GetString() : "";
-                            string sha = ce.TryGetProperty("sha256", out var sh) ? sh.GetString() : "";
-                            string note = ce.TryGetProperty("note", out var nt) ? nt.GetString() : "";
-
-                            var instRec = !string.IsNullOrWhiteSpace(gameDir) &&
-                                          (Installer.AllUserComponents.Contains(cid) || cid == Installer.CompVisualCore)
-                                ? Installer.ReadComponentRecord(gameDir, cid)
-                                : null;
-                            string instVer = instRec?.version;
-                            bool upd = !string.IsNullOrWhiteSpace(instVer) && RedLoaderManager.CompareSemVer(remVer, instVer) > 0;
-                            items.Add(new ComponentUpdateItem(cid, instVer, remVer, upd, !string.IsNullOrWhiteSpace(dlUrl), dlUrl, sha, note));
-                        }
-                    }
-                }
+                    (items, onlinePkg) = ParseManifest(manifestJson, gameDir, releaseAssets, token);
             }
 
             int updatesCount = items.Count(i => i.UpdateAvailable);
@@ -190,7 +190,7 @@ public static class UpdateChecker
 
             return new UpdateCheckResult(
                 updatesCount > 0 ? CheckStatus.UpdatesAvailable : CheckStatus.UpToDate,
-                tag, isPre, htmlUrl, summary, items);
+                tag, isPre, htmlUrl, summary, items, onlinePkg);
         }
         catch (HttpRequestException)
         {
@@ -218,6 +218,72 @@ public static class UpdateChecker
             authResp?.Dispose();
             authHttp?.Dispose();
         }
+    }
+
+    private static (List<ComponentUpdateItem> items, Installer.PackageInfo pkg) ParseManifest(
+        string manifestJson,
+        string gameDir,
+        Dictionary<string, (string apiUrl, string browserUrl)> releaseAssets,
+        string token)
+    {
+        var items = new List<ComponentUpdateItem>();
+        var pkgComps = new Dictionary<string, Installer.ComponentPackageInfo>(StringComparer.OrdinalIgnoreCase);
+        Installer.ComponentPackageInfo visualCore = null;
+        string relTag = "0.6.0";
+        long totalBytes = 0;
+
+        using var mdoc = JsonDocument.Parse(manifestJson);
+        if (mdoc.RootElement.TryGetProperty("release_tag", out var rt))
+            relTag = rt.GetString()?.TrimStart('v') ?? relTag;
+
+        if (mdoc.RootElement.TryGetProperty("components", out var comps) && comps.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var prop in comps.EnumerateObject())
+            {
+                var cid = prop.Name.ToLowerInvariant();
+                var ce = prop.Value;
+                string remVer = ce.TryGetProperty("version", out var rv) ? rv.GetString() : "0.0.0";
+                string title = ce.TryGetProperty("title", out var ctEl) ? ctEl.GetString() : Installer.ComponentDisplayTitle(cid);
+                string dlUrl = ce.TryGetProperty("download_url", out var du) ? du.GetString() : "";
+                string assetName = ce.TryGetProperty("asset", out var ae) ? ae.GetString() : "";
+                string sha = ce.TryGetProperty("sha256", out var sh) ? sh.GetString() : "";
+                string note = ce.TryGetProperty("note", out var nt) ? nt.GetString() : "";
+                long sizeBytes = ce.TryGetProperty("size_bytes", out var sb) && sb.TryGetInt64(out var sbl) ? sbl : 0;
+                int filesCnt = ce.TryGetProperty("count", out var cntEl) && cntEl.TryGetInt32(out var cntVal) ? cntVal : 0;
+
+                if (string.IsNullOrWhiteSpace(dlUrl) && !string.IsNullOrWhiteSpace(assetName) &&
+                    releaseAssets.TryGetValue(assetName, out var urls))
+                {
+                    dlUrl = (!string.IsNullOrWhiteSpace(token) && !string.IsNullOrWhiteSpace(urls.apiUrl))
+                        ? urls.apiUrl
+                        : (urls.browserUrl ?? urls.apiUrl ?? "");
+                }
+
+                var instRec = !string.IsNullOrWhiteSpace(gameDir) &&
+                              (Installer.AllUserComponents.Contains(cid) || cid == Installer.CompVisualCore)
+                    ? Installer.ReadComponentRecord(gameDir, cid)
+                    : null;
+                string instVer = instRec?.version;
+                bool upd = !string.IsNullOrWhiteSpace(instVer) && RedLoaderManager.CompareSemVer(remVer, instVer) > 0;
+                bool hasDl = !string.IsNullOrWhiteSpace(dlUrl);
+                items.Add(new ComponentUpdateItem(cid, instVer, remVer, upd, hasDl, dlUrl, sha, note));
+
+                var cInfo = new Installer.ComponentPackageInfo(
+                    cid, title, note, remVer, null, null, filesCnt, sizeBytes, 0, false, dlUrl, sha);
+                if (cid == Installer.CompVisualCore)
+                    visualCore = cInfo;
+                else if (Installer.AllUserComponents.Contains(cid))
+                {
+                    pkgComps[cid] = cInfo;
+                    if (hasDl) totalBytes += sizeBytes;
+                }
+            }
+        }
+
+        var pkg = pkgComps.Values.Any(c => !string.IsNullOrWhiteSpace(c.DownloadUrl))
+            ? new Installer.PackageInfo(relTag, RedLoaderManager.RecommendedVersion, 0, pkgComps.Values.Sum(c => c.FilesCount), totalBytes, 2, pkgComps, visualCore)
+            : null;
+        return (items, pkg);
     }
 
     private static async Task<string> FetchAssetTextAsync(HttpClient http, string apiUrl, string browserUrl, string token, CancellationToken ct)
