@@ -70,14 +70,25 @@ public static class UpdateChecker
         {
             if (!string.IsNullOrWhiteSpace(manifestUrlOverride))
             {
+#if DEBUG || ALLOW_TEST_FLAGS
                 var ovUri = new Uri(manifestUrlOverride);
-                if (!ComponentDownloader.IsAllowedDownloadUri(ovUri, allowLocalhostForTests))
+                bool isLocal = allowLocalhostForTests &&
+                    ovUri.Scheme.Equals("http", StringComparison.OrdinalIgnoreCase) &&
+                    (ovUri.Host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase) ||
+                     ovUri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase));
+                bool isOfficialRepo = ovUri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase) &&
+                    (ovUri.AbsoluteUri.StartsWith("https://github.com/Teo1515/SonsOfTheForest-RU/", StringComparison.OrdinalIgnoreCase) ||
+                     ovUri.AbsoluteUri.StartsWith("https://api.github.com/repos/Teo1515/SonsOfTheForest-RU/", StringComparison.OrdinalIgnoreCase));
+                if (!isLocal && !isOfficialRepo)
                     throw new InvalidOperationException("Недопустимый URL манифеста: " + ovUri.Host);
                 using var mHttp = new HttpClient { Timeout = TimeSpan.FromSeconds(25) };
                 string mJson = await mHttp.GetStringAsync(ovUri, ct);
                 var (mItems, mPkg) = ParseManifest(mJson, gameDir, new Dictionary<string, (string, string)>(StringComparer.OrdinalIgnoreCase), null);
                 return new UpdateCheckResult(CheckStatus.UpToDate, mPkg?.Version ?? "0.6.0-beta.1", true, ReleasesWebUrl,
                     "Онлайн-манифест загружен.", mItems, mPkg);
+#else
+                throw new InvalidOperationException("Параметр --manifest-url отключён в публичной сборке.");
+#endif
             }
             // Tier 1: Try zero-auth first (seamless for future public release!)
             using var anonHttp = CreateClient(null);
@@ -264,7 +275,14 @@ public static class UpdateChecker
                     ? Installer.ReadComponentRecord(gameDir, cid)
                     : null;
                 string instVer = instRec?.version;
-                bool upd = !string.IsNullOrWhiteSpace(instVer) && RedLoaderManager.CompareSemVer(remVer, instVer) > 0;
+                bool isInstalledFullVoice = cid == Installer.CompVoice && instRec?.files != null &&
+                    instRec.files.Any(f => f.path.Replace('\\', '/').Equals("SonsOfTheForestRU/voicepack.json", StringComparison.OrdinalIgnoreCase));
+                bool isRemoteLoaderOnly = cid == Installer.CompVoice &&
+                    ((ce.TryGetProperty("loader_only", out var lo) && lo.ValueKind == JsonValueKind.True) ||
+                     (ce.TryGetProperty("events", out var ev) && ev.TryGetInt32(out var evCnt) && evCnt == 0));
+                bool upd = !string.IsNullOrWhiteSpace(instVer) &&
+                           RedLoaderManager.CompareSemVer(remVer, instVer) > 0 &&
+                           !(isInstalledFullVoice && isRemoteLoaderOnly);
                 bool hasDl = !string.IsNullOrWhiteSpace(dlUrl);
                 items.Add(new ComponentUpdateItem(cid, instVer, remVer, upd, hasDl, dlUrl, sha, note));
 

@@ -47,6 +47,7 @@ public static class ComponentDownloader
     public static bool IsAllowedDownloadUri(Uri uri, bool allowLocalhostForTests = false)
     {
         if (uri == null) return false;
+#if DEBUG || ALLOW_TEST_FLAGS
         if (allowLocalhostForTests &&
             uri.Scheme.Equals("http", StringComparison.OrdinalIgnoreCase) &&
             (uri.Host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase) ||
@@ -54,6 +55,7 @@ public static class ComponentDownloader
         {
             return true;
         }
+#endif
         if (!uri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase)) return false;
         return IsOfficialGitHubHost(uri.Host);
     }

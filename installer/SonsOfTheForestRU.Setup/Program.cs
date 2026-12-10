@@ -69,8 +69,15 @@ internal static class Program
                 if (cliInstall)
                 {
                     var selected = ParseComponents(compArg);
-                    var manifestUrl = Arg("--manifest-url");
-                    bool allowLocal = args.Contains("--allow-localhost");
+                    string manifestUrl = null;
+                    bool allowLocal = false;
+#if DEBUG || ALLOW_TEST_FLAGS
+                    manifestUrl = Arg("--manifest-url");
+                    allowLocal = args.Contains("--allow-localhost");
+#else
+                    if (args.Contains("--manifest-url") || args.Contains("--allow-localhost"))
+                        throw new InvalidOperationException("Тестовые флаги (--manifest-url, --allow-localhost) отключены в публичной сборке.");
+#endif
                     if (Installer.HasValidPackage(package))
                     {
                         if (selected != null)
@@ -105,8 +112,15 @@ internal static class Program
                 }
                 else if (cliCheckUpdates)
                 {
-                    var manifestUrl = Arg("--manifest-url");
-                    bool allowLocal = args.Contains("--allow-localhost");
+                    string manifestUrl = null;
+                    bool allowLocal = false;
+#if DEBUG || ALLOW_TEST_FLAGS
+                    manifestUrl = Arg("--manifest-url");
+                    allowLocal = args.Contains("--allow-localhost");
+#else
+                    if (args.Contains("--manifest-url") || args.Contains("--allow-localhost"))
+                        throw new InvalidOperationException("Тестовые флаги (--manifest-url, --allow-localhost) отключены в публичной сборке.");
+#endif
                     var upd = UpdateChecker.CheckAsync(game, CancellationToken.None, true, manifestUrl, allowLocal).GetAwaiter().GetResult();
                     Console.WriteLine($"[{upd.Status}] {upd.Message}");
                     foreach (var c in upd.Components)
@@ -114,6 +128,7 @@ internal static class Program
                 }
                 else if (cliDownloadTest)
                 {
+#if DEBUG || ALLOW_TEST_FLAGS
                     var url = Arg("--url") ?? throw new ArgumentException("Missing --url");
                     var outPath = Arg("--out") ?? throw new ArgumentException("Missing --out");
                     var expSha = Arg("--sha256");
@@ -123,6 +138,9 @@ internal static class Program
                     var sha = ComponentDownloader.DownloadFileWithRetryAsync(
                         url, expSha, outPath, Path.GetFileName(outPath), dp, CancellationToken.None, allowLocal).GetAwaiter().GetResult();
                     Console.WriteLine($"DOWNLOAD_OK sha256={sha}");
+#else
+                    throw new InvalidOperationException("Тестовый флаг --download-test отключён в публичной сборке.");
+#endif
                 }
                 else if (cliBuildTex)
                 {

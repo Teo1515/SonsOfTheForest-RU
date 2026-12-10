@@ -640,10 +640,24 @@ public static class Installer
                     // Remove obsolete unchanged files dropped in this component's update
                     var prev = allPrevRecords[item.compId];
                     var kept = new List<string>();
+                    var preservedVoiceEntries = new List<FileRecord>();
                     var nowSet = item.files.Select(x => x.path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                    bool isLoaderOnlyVoiceUpdate = item.compId == CompVoice &&
+                        !nowSet.Any(x => x.Replace('\\', '/').Equals("SonsOfTheForestRU/voicepack.json", StringComparison.OrdinalIgnoreCase));
                     foreach (var (rel, oldSha) in prev)
                     {
                         if (nowSet.Contains(rel)) continue;
+                        var normRel = rel.Replace('\\', '/');
+                        if (isLoaderOnlyVoiceUpdate &&
+                            (normRel.Equals("SonsOfTheForestRU/voicepack.json", StringComparison.OrdinalIgnoreCase) ||
+                             normRel.StartsWith("SonsOfTheForestRU/audio/", StringComparison.OrdinalIgnoreCase)))
+                        {
+                            // Preserve existing VoicePack (voicepack.json + audio/*.wav) when updating loader-only package
+                            var fullVoicePath = Path.Combine(mods, rel);
+                            if (File.Exists(fullVoicePath))
+                                preservedVoiceEntries.Add(new FileRecord(rel, new FileInfo(fullVoicePath).Length, oldSha));
+                            continue;
+                        }
                         var p = Path.Combine(mods, rel);
                         if (!File.Exists(p)) continue;
                         if (string.Equals(Sha(p), oldSha, StringComparison.OrdinalIgnoreCase))
@@ -677,7 +691,10 @@ public static class Installer
                     }
 
                     var recModName = item.compId == CompVoice ? ModId : $"{VisualModId}:{item.compId}";
-                    var rec = new InstallRecord(recModName, item.version, DateTime.Now.ToString("s"), item.files, kept);
+                    var recordedFiles = preservedVoiceEntries.Count > 0
+                        ? item.files.Concat(preservedVoiceEntries).ToList()
+                        : item.files;
+                    var rec = new InstallRecord(recModName, item.version, DateTime.Now.ToString("s"), recordedFiles, kept);
                     File.WriteAllText(recPath, JsonSerializer.Serialize(rec, new JsonSerializerOptions { WriteIndented = true }));
 
                     if (item.compId != CompVisualCore)
